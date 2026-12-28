@@ -1,6 +1,6 @@
 # Obsidoc
 
-Plugin Obsidian qui transforme une note, une sélection ou un dossier entier en PDF professionnel : couverture, table des matières cliquable et paginée, signets, images incorporées, sauts de page soignés.
+Plugin Obsidian qui transforme une note, une sélection ou un dossier entier en PDF ou en document Word (.docx) professionnel : couverture, table des matières cliquable et paginée, signets, images incorporées, sauts de page soignés.
 
 Fonctionne sur ordinateur (Windows, macOS, Linux), Obsidian 1.5 ou plus récent. Tout se passe en local : aucune donnée n'est envoyée, et les polices sont fournies avec le plugin.
 
@@ -14,19 +14,29 @@ Fonctionne sur ordinateur (Windows, macOS, Linux), Obsidian 1.5 ou plus récent.
 
 | Pour exporter | Faire |
 | --- | --- |
-| Un dossier | Clic droit sur le dossier > **Exporter le dossier en PDF** |
-| Une note | Clic droit > **Exporter en PDF**, icône du ruban, ou commande **Exporter la note en PDF** |
+| Un dossier | Clic droit sur le dossier > **Exporter le dossier en PDF ou Word** |
+| Une note | Clic droit > **Exporter en PDF ou Word**, icône du ruban, ou commande **Exporter la note en PDF ou Word** |
 | Plusieurs notes | Les sélectionner dans l'explorateur, puis clic droit |
-| Une note, sans fenêtre | Commande **Exporter la note en PDF avec les réglages par défaut** |
+| Une note, sans fenêtre | Commande **Exporter la note avec les réglages par défaut** |
 
-La fenêtre d'export permet de régler le document, de décocher des notes et d'afficher l'aperçu du PDF avant de l'enregistrer. Elle signale aussi ce qui mérite un coup d'œil : image introuvable, note vide ignorée, table des matières périmée.
+La fenêtre d'export permet de choisir le fichier produit (PDF, Word ou les deux), de régler le document, de décocher des notes et d'afficher l'aperçu du PDF avant de l'enregistrer. Elle signale aussi ce qui mérite un coup d'œil : image introuvable, note vide ignorée, table des matières périmée.
+
+Un nouvel export remplace le précédent. Un fichier venu d'ailleurs, ou un document Word que vous avez modifié, n'est jamais écrasé : l'export prend alors un nom voisin.
+
+## Document Word
+
+Le `.docx` est un vrai document modifiable : styles de titres (donc volet de navigation), listes, tableaux, notes de bas de page et équations natives. Il reprend le sommaire cliquable, les images, les en-têtes et les mêmes règles de coupure que le PDF.
+
+- **Numéros de page** : ils sont calculés à l'export en reproduisant la mise en page de Word. Après une modification du texte, `Ctrl+A` puis `F9` les met à jour. Si le calcul est impossible, Word propose de les remplir à l'ouverture.
+- **Polices** : Calibri, Cambria et Consolas, présentes avec Word, remplacent celles du PDF.
+- **Diagrammes** Mermaid : ils deviennent des images.
 
 ## Table des matières et ToC-Maker
 
-Si le dossier contient une note générée par [ToC-Maker](https://github.com/joblinours/ToC-Maker), Obsidoc la reprend : ordre des notes, profondeur et libellés sont conservés. Dans le PDF, chaque ligne devient un lien cliquable et porte son numéro de page, donc la table sert aussi une fois imprimée. Sans note ToC-Maker, la table est générée automatiquement.
+Si le dossier contient une note générée par [ToC-Maker](https://github.com/joblinours/ToC-Maker), Obsidoc la reprend : ordre des notes, profondeur et libellés sont conservés. Dans le document, chaque ligne devient un lien cliquable et porte son numéro de page, donc la table sert aussi une fois imprimée. Sans note ToC-Maker, la table est générée automatiquement.
 
 - **Titres répétés** : si « Prévention » apparaît dix fois dans une note, chaque ligne mène à sa propre section.
-- **Faux titres** : ToC-Maker prend les `# commentaires` des blocs de code pour des titres. Ces lignes sont retirées.
+- **Faux titres** : ToC-Maker prend les `# commentaires` des blocs de code pour des titres. Ces lignes sont retirées (les versions récentes de ToC-Maker ne les produisent plus).
 - **Notes ajoutées depuis** : elles sont placées à la fin du document et signalées.
 - **Table seule** : exporter la note de table des matières exporte aussi les notes qu'elle liste (désactivable).
 - **Sous-dossiers** : leurs propres tables ToC-Maker sont converties sur place.
@@ -57,7 +67,7 @@ Pour forcer un saut de page, écrire sur une ligne à part :
 
 ## Personnalisation
 
-Trois styles (Moderne, Classique, Compact), couleur d'accent, logo, mention du type « Confidentiel » ou « TLP:AMBER », formats A4, A5, Letter et Legal. Pour aller plus loin, indiquer dans les réglages le chemin d'un fichier `.css` du coffre : il s'applique après le style choisi. Les classes disponibles sont dans [`src/styles/print.css`](src/styles/print.css).
+Trois styles (Moderne, Classique, Compact), couleur d'accent, logo, mention du type « Confidentiel » ou « TLP:AMBER », formats A4, A5, Letter et Legal. Pour aller plus loin, indiquer dans les réglages le chemin d'un fichier `.css` du coffre : il s'applique après le style choisi, au PDF uniquement. Les classes disponibles sont dans [`src/styles/print.css`](src/styles/print.css).
 
 ## Limites
 
@@ -84,8 +94,9 @@ npm run dev
 | `src/core/document.ts`, `src/styles/print.css` | Assemblage et mise en page |
 | `src/core/print-window.ts` | Fenêtre Chromium invisible : ajustements et impression |
 | `src/core/pdf.ts` | Signets, en-têtes et métadonnées |
+| `src/core/docx.ts`, `docx-media.ts`, `word-layout.ts` | Document Word |
 
-Le document est imprimé au moins deux fois : la première passe donne la page de chaque titre, la suivante inscrit ces numéros dans la table.
+Le PDF est imprimé au moins deux fois : la première passe donne la page de chaque titre, la suivante inscrit ces numéros dans la table.
 
 ## Licence
 

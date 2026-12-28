@@ -1,6 +1,6 @@
 import {Notice, Plugin, TAbstractFile, TFile, TFolder, type Menu} from "obsidian";
-import {exportPdf} from "./core/exporter";
-import {savePdf} from "./core/save";
+import {exportDocument, formatsOf} from "./core/exporter";
+import {saveFiles} from "./core/save";
 import {collectSources, type ExportTarget} from "./core/sources";
 import {DEFAULT_SETTINGS, ObsidocSettingTab, type ObsidocSettings} from "./settings";
 import {AUTHOR_KEYS, ExportModal, frontmatterText, SUBTITLE_KEYS} from "./ui/export-modal";
@@ -14,25 +14,25 @@ export default class ObsidocPlugin extends Plugin {
     this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData() as Partial<ObsidocSettings> | null);
     this.addSettingTab(new ObsidocSettingTab(this.app, this));
 
-    this.addRibbonIcon("file-output", "Exporter la note en PDF", () => {
+    this.addRibbonIcon("file-output", "Exporter la note en PDF ou Word", () => {
       const file = this.activeNote();
       if (file) this.openModal(file);
-      else new Notice("Ouvrez une note pour l'exporter en PDF.");
+      else new Notice("Ouvrez une note pour l'exporter.");
     });
 
     this.addCommand({
       id: "export-note",
-      name: "Exporter la note en PDF",
+      name: "Exporter la note en PDF ou Word",
       checkCallback: checking => this.withNote(checking, file => this.openModal(file)),
     });
     this.addCommand({
       id: "export-folder",
-      name: "Exporter le dossier de la note en PDF",
+      name: "Exporter le dossier de la note en PDF ou Word",
       checkCallback: checking => this.withNote(checking, file => this.openModal(file.parent ?? file)),
     });
     this.addCommand({
       id: "export-note-quick",
-      name: "Exporter la note en PDF avec les réglages par défaut",
+      name: "Exporter la note avec les réglages par défaut",
       checkCallback: checking => this.withNote(checking, file => void this.quickExport(file)),
     });
 
@@ -59,13 +59,13 @@ export default class ObsidocPlugin extends Plugin {
     const notes = selection.filter((f): f is TFile => f instanceof TFile && f.extension === "md");
     const folders = selection.filter((f): f is TFolder => f instanceof TFolder);
     let target: ExportTarget | null = null;
-    let title = "Exporter en PDF";
+    let title = "Exporter en PDF ou Word";
     if (selection.length === 1) {
       target = notes[0] ?? folders[0] ?? null;
-      if (folders.length) title = "Exporter le dossier en PDF";
+      if (folders.length) title = "Exporter le dossier en PDF ou Word";
     } else if (notes.length) {
       target = notes;
-      title = `Exporter ${notes.length} notes en PDF`;
+      title = `Exporter ${notes.length} notes en PDF ou Word`;
     }
     if (!target) return;
     const chosen = target;
@@ -82,21 +82,21 @@ export default class ObsidocPlugin extends Plugin {
       return;
     }
     this.busy = true;
-    const notice = new Notice("Export PDF…", 0);
+    const notice = new Notice("Export…", 0);
     try {
       const {settings} = this;
       const sources = await collectSources(this.app, target, settings);
-      const result = await exportPdf(this.app, {
+      const result = await exportDocument(this.app, {
         sources,
         settings,
         title: sources.title,
         subtitle: frontmatterText(this.app, sources, SUBTITLE_KEYS),
         author: frontmatterText(this.app, sources, AUTHOR_KEYS) || settings.author,
-      }, (_, label) => notice.setMessage(`Export PDF : ${label}`), new AbortController().signal);
-      const saved = await savePdf(this.app, target, sources.title, result.bytes, settings);
+      }, formatsOf(settings.output), (_, label) => notice.setMessage(`Export : ${label}`), new AbortController().signal);
+      const saved = await saveFiles(this.app, target, sources.title, result.files, settings);
       if (saved) {
         showResult(saved, result);
-        if (settings.openAfter) saved.open();
+        if (settings.openAfter) saved[0]?.open();
       }
     } catch (error) {
       console.error("Obsidoc", error);

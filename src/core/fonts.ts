@@ -15,6 +15,8 @@ import serifExt400i from "../../assets/fonts/source-serif-4-latin-ext-400-italic
 import serifExt600 from "../../assets/fonts/source-serif-4-latin-ext-600-normal.woff2";
 import serifExt700 from "../../assets/fonts/source-serif-4-latin-ext-700-normal.woff2";
 
+export {interRegular, interSemiBold};
+
 interface Face {
   family: string;
   weight: number;

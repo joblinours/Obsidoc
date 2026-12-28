@@ -31,7 +31,7 @@ export interface DocumentParts {
   customCss: string;
 }
 
-const TOC_TITLES: Record<DocLanguage, string> = {
+export const TOC_TITLES: Record<DocLanguage, string> = {
   fr: "Table des matières",
   en: "Table of contents",
 };

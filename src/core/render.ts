@@ -24,6 +24,8 @@ export interface RenderContext {
   /** Largeur utile de la page, en pixels CSS. */
   width: number;
   showCodeLanguage: boolean;
+  /** Diagrammes sans HTML incorporé, convertibles en image pour Word. */
+  plainDiagrams: boolean;
   warnings: Set<string>;
   signal: AbortSignal;
 }
@@ -51,7 +53,7 @@ export async function renderNote(ctx: RenderContext, source: SourceNote, index: 
   const {file} = source;
   const id = `n${index}`;
   const cache = app.metadataCache.getFileCache(file);
-  const markdown = prepareMarkdown(source.markdown, new Set(Object.keys(cache?.blocks ?? {})), document.body.classList.contains("theme-dark"));
+  const markdown = prepareMarkdown(source.markdown, new Set(Object.keys(cache?.blocks ?? {})), ctx.plainDiagrams || document.body.classList.contains("theme-dark"));
 
   // Le conteneur doit rester « visible » pour Obsidian : Mermaid et certains plugins mesurent leur rendu.
   const host = document.body.createDiv({cls: "obsidoc-render-host"});

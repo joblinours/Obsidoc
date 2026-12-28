@@ -3,6 +3,7 @@ import {mkdtemp, rm} from "fs/promises";
 import {tmpdir} from "os";
 import {join} from "path";
 import type {ObsidocSettings} from "../settings";
+import {buildDocx} from "./docx";
 import {buildDocument, buildOverlay, type DocumentInfo, type DocumentParts, type RunningPage} from "./document";
 import {installFonts, installMathStyles} from "./fonts";
 import {geometry} from "./geometry";
@@ -20,9 +21,17 @@ export interface ExportRequest {
   author: string;
 }
 
-export interface ExportResult {
+export type FileFormat = "pdf" | "docx";
+
+export interface ExportedFile {
+  format: FileFormat;
   bytes: Uint8Array;
-  pages: number;
+  /** Null si Word doit encore calculer la pagination. */
+  pages: number | null;
+}
+
+export interface ExportResult {
+  files: ExportedFile[];
   warnings: string[];
 }
 
@@ -31,7 +40,12 @@ export type Progress = (ratio: number, label: string) => void;
 const LONG_NOTE_HEADINGS = 8;
 const MAX_PASSES = 4;
 
-export async function exportPdf(app: App, request: ExportRequest, progress: Progress, signal: AbortSignal): Promise<ExportResult> {
+export function formatsOf(output: ObsidocSettings["output"]): FileFormat[] {
+  return output === "both" ? ["pdf", "docx"] : [output];
+}
+
+/** Rend les notes une seule fois, puis produit chaque format demandé. */
+export async function exportDocument(app: App, request: ExportRequest, formats: FileFormat[], progress: Progress, signal: AbortSignal): Promise<ExportResult> {
   const {sources, settings} = request;
   if (!sources.notes.length) throw new Error("Aucune note à exporter.");
 
@@ -39,10 +53,9 @@ export async function exportPdf(app: App, request: ExportRequest, progress: Prog
   const geo = geometry(settings);
   const single = sources.kind === "note";
   const workDir = await mkdtemp(join(tmpdir(), "obsidoc-"));
-  let printer: PrintWindow | null = null;
 
   try {
-    const context: RenderContext = {app, workDir, width: geo.contentWidth, showCodeLanguage: settings.codeLanguage, warnings, signal};
+    const context: RenderContext = {app, workDir, width: geo.contentWidth, showCodeLanguage: settings.codeLanguage, plainDiagrams: formats.includes("docx"), warnings, signal};
     const notes: RenderedNote[] = [];
     for (const [i, source] of sources.notes.entries()) {
       signal.throwIfAborted();
@@ -82,9 +95,27 @@ export async function exportPdf(app: App, request: ExportRequest, progress: Prog
       customCss: await readCustomCss(app, settings, warnings),
     };
 
+    const files: ExportedFile[] = [];
+    if (formats.includes("docx")) {
+      signal.throwIfAborted();
+      progress(0.62, "Création du document Word");
+      files.push({format: "docx", ...await buildDocx(parts, warnings)});
+    }
+    if (formats.includes("pdf")) files.unshift({format: "pdf", ...await printPdf(parts, workDir, warnings, progress, signal)});
     signal.throwIfAborted();
-    progress(0.62, "Mise en page");
-    printer = PrintWindow.open(workDir, geo);
+    progress(1, "Terminé");
+    return {files, warnings: [...warnings]};
+  } finally {
+    await rm(workDir, {recursive: true, force: true}).catch(error => console.warn("Obsidoc : dossier temporaire non supprimé", workDir, error));
+  }
+}
+
+async function printPdf(parts: DocumentParts, workDir: string, warnings: Set<string>, progress: Progress, signal: AbortSignal): Promise<{bytes: Uint8Array; pages: number}> {
+  const {settings, info, geometry: geo, nestedToc} = parts;
+  signal.throwIfAborted();
+  progress(0.68, "Mise en page");
+  const printer = PrintWindow.open(workDir, geo);
+  try {
     await printer.load(buildDocument(parts), "document.html");
     for (const image of await printer.fit()) warnings.add(`Image illisible, remplacée par un repère : ${image}`);
 
@@ -120,11 +151,9 @@ export async function exportPdf(app: App, request: ExportRequest, progress: Prog
 
     progress(0.95, "Signets et métadonnées");
     const finished = await finishPdf(pdf, {info, language: settings.language, outline: parts.outline, destinations, overlay, running});
-    progress(1, "Terminé");
-    return {bytes: finished, pages: pageCount, warnings: [...warnings]};
+    return {bytes: finished, pages: pageCount};
   } finally {
-    printer?.close();
-    await rm(workDir, {recursive: true, force: true}).catch(error => console.warn("Obsidoc : dossier temporaire non supprimé", workDir, error));
+    printer.close();
   }
 }
 

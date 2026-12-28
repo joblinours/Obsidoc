@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import {test} from "node:test";
 import {contrastOnWhite, parseColor, readableOnWhite} from "../src/core/color.ts";
 import {findHeading, headingKeys, plainHeading, sameTitle, type NoteHeading} from "../src/core/headings.ts";
-import {isBlank, prepareMarkdown} from "../src/core/markdown.ts";
+import {isBlank, MERMAID_INIT, prepareMarkdown} from "../src/core/markdown.ts";
+import {bookmarkName, codeSize, columnWidths, splitSymbols} from "../src/core/word-layout.ts";
 import {cleanNoteLabel, isTocNote, parseToc, parseTocLine} from "../src/core/toc-maker.ts";
 
 const heading = (id: string, raw: string): NoteHeading => {
@@ -63,7 +64,7 @@ test("préparation du Markdown", () => {
   const nested = "````\n```\n\\newpage\n```\n````";
   assert.equal(prepareMarkdown(nested, new Set()), nested);
 
-  assert.equal(prepareMarkdown("```mermaid\ngraph TD\n```", new Set(), true).split("\n")[1], "%%{init: {\"theme\": \"neutral\"}}%%");
+  assert.equal(prepareMarkdown("```mermaid\ngraph TD\n```", new Set(), true).split("\n")[1], MERMAID_INIT);
   const configured = "```mermaid\n%%{init: {}}%%\ngraph TD\n```";
   assert.equal(prepareMarkdown(configured, new Set(), true), configured);
 });
@@ -81,4 +82,27 @@ test("couleurs lisibles sur papier", () => {
     assert.ok(fixed && contrastOnWhite(fixed) >= 4.5, color);
   }
   assert.equal(readableOnWhite("#112233", 4.5), "rgb(17, 34, 51)");
+});
+
+test("Word : signets, colonnes, code et symboles", () => {
+  assert.match(bookmarkName("n12-h3"), /^od_n12_h3$/);
+  assert.ok(bookmarkName("n1-b-" + "x".repeat(80)).length <= 40);
+
+  const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+  const wide = columnWidths([{word: 10, line: 200}, {word: 4, line: 6}], 9000, 100, 200);
+  assert.ok(sum(wide.widths) <= 9000 && sum(wide.widths) > 8990);
+  assert.ok((wide.widths[0] ?? 0) > (wide.widths[1] ?? 0) && (wide.widths[1] ?? 0) >= 600);
+  assert.equal(wide.shrink, 1);
+  const crowded = columnWidths(Array.from({length: 10}, () => ({word: 15, line: 60})), 9000, 100, 200);
+  assert.ok(sum(crowded.widths) <= 9000 && crowded.shrink < 1 && crowded.shrink >= 0.72);
+
+  const mixed = columnWidths([{word: 3, line: 3}, ...Array.from({length: 5}, () => ({word: 20, line: 60}))], 9000, 100, 200);
+  assert.ok(sum(mixed.widths) <= 9000 && (mixed.widths[0] ?? 0) >= 200 + 300 * mixed.shrink - 1, "une colonne étroite garde ses mots entiers");
+
+  assert.equal(codeSize("ls", 18, 450), 18);
+  assert.ok(codeSize("x".repeat(95), 18, 450) < 18);
+  assert.equal(codeSize("x".repeat(300), 18, 450), 18);
+  assert.ok(codeSize("─".repeat(150), 18, 450) < 12);
+
+  assert.deepEqual(splitSymbols("a → b ⇒ c"), [{text: "a → b ", symbol: false}, {text: "⇒", symbol: true}, {text: " c", symbol: false}]);
 });

@@ -6,7 +6,10 @@ export type StylePreset = "modern" | "classic" | "compact";
 export type Tri = "auto" | "always" | "never";
 export type DocLanguage = "fr" | "en";
 
+export type Output = "pdf" | "docx" | "both";
+
 export interface ObsidocSettings {
+  output: Output;
   // Identité du document
   author: string;
   mention: string;
@@ -37,6 +40,7 @@ export interface ObsidocSettings {
 }
 
 export const DEFAULT_SETTINGS: ObsidocSettings = {
+  output: "pdf",
   author: "",
   mention: "",
   logoPath: "",
@@ -67,6 +71,12 @@ export const STYLE_LABELS: Record<StylePreset, string> = {
   compact: "Compact (dense, pour imprimer)",
 };
 
+export const OUTPUT_LABELS: Record<Output, string> = {
+  pdf: "PDF",
+  docx: "Word (.docx)",
+  both: "PDF et Word",
+};
+
 export const PAGE_LABELS: Record<PageSize, string> = {
   A4: "A4",
   A5: "A5",
@@ -86,7 +96,8 @@ export class ObsidocSettingTab extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl).setName("Document").setHeading();
-    this.text("author", "Auteur", "Affiché sur la couverture et dans les métadonnées du PDF. Une propriété « author » ou « auteur » dans la note est prioritaire.");
+    this.choice("output", "Fichier produit", "Modifiable à chaque export.", OUTPUT_LABELS);
+    this.text("author", "Auteur", "Affiché sur la couverture et dans les métadonnées du fichier. Une propriété « author » ou « auteur » dans la note est prioritaire.");
     this.text("mention", "Mention", "Affichée sur la couverture et en pied de page. Exemple : Confidentiel, TLP:AMBER.");
     this.text("logoPath", "Logo de couverture", "Chemin d'une image du coffre.", "Images/logo.png");
     this.choice("language", "Langue du document", "Libellés ajoutés par le plugin (« Table des matières », date…).", {fr: "Français", en: "English"});
@@ -105,7 +116,7 @@ export class ObsidocSettingTab extends PluginSettingTab {
     this.toggle("headerFooter", "En-têtes et pieds de page", "Titre du document, chapitre courant et numéro de page.");
     this.toggle("chapterPageBreak", "Nouvelle page à chaque note", "Désactivé, les notes d'un dossier s'enchaînent.");
     this.toggle("codeLanguage", "Langage des blocs de code", "Affiche « bash », « python »… au-dessus du code.");
-    this.text("customCssPath", "Feuille de style personnelle", "Chemin d'un fichier .css du coffre, appliqué après le style choisi.", "Modèles/pdf.css");
+    this.text("customCssPath", "Feuille de style personnelle", "Chemin d'un fichier .css du coffre, appliqué après le style choisi. PDF uniquement.", "Modèles/pdf.css");
 
     new Setting(containerEl).setName("Table des matières").setHeading();
     this.choice("toc", "Table des matières", "Automatique : reprend la note de ToC-Maker si elle existe, sinon en génère une pour les dossiers et les notes longues.", {auto: "Automatique", always: "Toujours", never: "Jamais"});
@@ -129,7 +140,7 @@ export class ObsidocSettingTab extends PluginSettingTab {
     if (this.plugin.settings.destination === "folder") {
       this.text("outputFolder", "Dossier d'export", "Créé s'il n'existe pas.");
     }
-    this.toggle("openAfter", "Ouvrir le PDF après l'export", "");
+    this.toggle("openAfter", "Ouvrir le fichier après l'export", "");
   }
 
   private async save<K extends keyof ObsidocSettings>(key: K, value: ObsidocSettings[K]): Promise<void> {
@@ -137,7 +148,7 @@ export class ObsidocSettingTab extends PluginSettingTab {
     await this.plugin.saveSettings();
   }
 
-  private text(key: Exclude<Keys<string>, "language" | "style" | "pageSize" | "cover" | "toc" | "destination">, name: string, desc: string, placeholder = ""): void {
+  private text(key: Exclude<Keys<string>, "output" | "language" | "style" | "pageSize" | "cover" | "toc" | "destination">, name: string, desc: string, placeholder = ""): void {
     new Setting(this.containerEl).setName(name).setDesc(desc).addText(text => text
       .setPlaceholder(placeholder)
       .setValue(this.plugin.settings[key])
@@ -150,7 +161,7 @@ export class ObsidocSettingTab extends PluginSettingTab {
       .onChange(value => this.save(key, value)));
   }
 
-  private choice<K extends "language" | "style" | "pageSize" | "cover" | "toc" | "destination">(
+  private choice<K extends "output" | "language" | "style" | "pageSize" | "cover" | "toc" | "destination">(
     key: K, name: string, desc: string, options: Record<ObsidocSettings[K], string>, after?: () => void,
   ): void {
     new Setting(this.containerEl).setName(name).setDesc(desc).addDropdown(drop => drop

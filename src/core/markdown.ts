@@ -1,6 +1,8 @@
 import {stripFrontmatter} from "./toc-maker.ts";
 
 const PAGE_BREAK = /^\s*(?:%%\s*(?:page-?break|saut de page)\s*%%|<!--\s*(?:page-?break|saut de page)\s*-->|\\(?:pagebreak|newpage))\s*$/i;
+/** Thème clair, et libellés en vrai texte SVG : un libellé HTML empêcherait de convertir le diagramme en image. */
+export const MERMAID_INIT = '%%{init: {"theme": "neutral", "htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%';
 const BLOCK_ID = /^(.*\S)\s+\^([A-Za-z0-9-]+)\s*$/;
 
 /**
@@ -8,9 +10,9 @@ const BLOCK_ID = /^(.*\S)\s+\^([A-Za-z0-9-]+)\s*$/;
  * de page et matérialise les identifiants de bloc (`^id`), qu'Obsidian efface au rendu, pour que les liens
  * `[[note#^id]]` aient une cible dans le PDF. Le contenu des blocs de code n'est jamais modifié.
  *
- * `lightMermaid` impose un thème clair aux diagrammes : sans cela, ils garderaient les couleurs du thème sombre.
+ * `plainMermaid` impose un thème clair et du SVG simple : sans cela, un diagramme garde les couleurs du thème sombre.
  */
-export function prepareMarkdown(source: string, blockIds: ReadonlySet<string>, lightMermaid = false): string {
+export function prepareMarkdown(source: string, blockIds: ReadonlySet<string>, plainMermaid = false): string {
   let fence: {char: string; size: number} | null = null;
   let mermaidIndent: string | null = null;
 
@@ -24,7 +26,7 @@ export function prepareMarkdown(source: string, blockIds: ReadonlySet<string>, l
         // Une ligne « ```code``` » est du code en ligne, pas l'ouverture d'un bloc.
         if (!(char === "`" && info.includes("`"))) {
           fence = {char, size};
-          if (lightMermaid && /^\s*mermaid\b/i.test(info)) mermaidIndent = line.slice(0, line.indexOf(char)).replace(/[^\s>]/g, " ");
+          if (plainMermaid && /^\s*mermaid\b/i.test(info)) mermaidIndent = line.slice(0, line.indexOf(char)).replace(/[^\s>]/g, " ");
         }
       } else if (char === fence.char && size >= fence.size && !info.trim()) {
         fence = null;
@@ -36,7 +38,7 @@ export function prepareMarkdown(source: string, blockIds: ReadonlySet<string>, l
       const indent = mermaidIndent;
       mermaidIndent = null;
       // Un diagramme qui règle déjà sa configuration garde la sienne.
-      return /^[\s>]*(?:---|%%\{)/.test(line) ? line : `${indent}%%{init: {"theme": "neutral"}}%%\n${line}`;
+      return /^[\s>]*(?:---|%%\{)/.test(line) ? line : `${indent}${MERMAID_INIT}\n${line}`;
     }
 
     if (PAGE_BREAK.test(line)) return "\n<div class=\"od-pagebreak\"></div>\n";

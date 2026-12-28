@@ -1,8 +1,8 @@
 import {App, Modal, Notice, Setting, type ButtonComponent} from "obsidian";
-import {exportPdf, type ExportResult} from "../core/exporter";
-import {savePdf} from "../core/save";
+import {exportDocument, formatsOf, type ExportResult, type FileFormat} from "../core/exporter";
+import {saveFiles} from "../core/save";
 import {collectSources, type ExportTarget, type SourceSet} from "../core/sources";
-import {PAGE_LABELS, STYLE_LABELS, type ObsidocSettings, type PageSize, type StylePreset, type Tri} from "../settings";
+import {OUTPUT_LABELS, PAGE_LABELS, STYLE_LABELS, type ObsidocSettings, type Output, type PageSize, type StylePreset, type Tri} from "../settings";
 import {showResult} from "./notice";
 import {PdfPreview} from "./preview";
 
@@ -47,7 +47,7 @@ export class ExportModal extends Modal {
 
   async onOpen(): Promise<void> {
     this.modalEl.addClass("obsidoc-modal");
-    this.setTitle("Exporter en PDF");
+    this.setTitle("Exporter");
     try {
       this.sources = await collectSources(this.app, this.target, this.settings);
     } catch (error) {
@@ -81,13 +81,17 @@ export class ExportModal extends Modal {
     this.preview = new PdfPreview(stage.createDiv({cls: "obsidoc-pages"}));
 
     const {settings} = this;
+    new Setting(form).setName("Fichier").addDropdown(d => d.addOptions(OUTPUT_LABELS).setValue(settings.output).onChange(v => this.change(() => {
+      settings.output = v as Output;
+      this.emptyEl.querySelector("p")?.setText(this.summary());
+    })));
     new Setting(form).setName("Titre").addText(t => t.setValue(this.title).onChange(v => this.change(() => { this.title = v.trim() || this.sources.title; })));
     new Setting(form).setName("Sous-titre").addText(t => t.setValue(this.subtitle).onChange(v => this.change(() => { this.subtitle = v.trim(); })));
     new Setting(form).setName("Auteur").addText(t => t.setValue(this.author).onChange(v => this.change(() => { this.author = v.trim(); })));
     new Setting(form).setName("Mention").addText(t => t.setPlaceholder("Confidentiel").setValue(settings.mention).onChange(v => this.change(() => { settings.mention = v.trim(); })));
     new Setting(form).setName("Style").addDropdown(d => d.addOptions(STYLE_LABELS).setValue(settings.style).onChange(v => this.change(() => { settings.style = v as StylePreset; })));
     new Setting(form).setName("Couleur").addColorPicker(c => c.setValue(settings.accent).onChange(v => this.change(() => { settings.accent = v; })));
-    new Setting(form).setName("Format")
+    new Setting(form).setName("Page")
       .addDropdown(d => d.addOptions(PAGE_LABELS).setValue(settings.pageSize).onChange(v => this.change(() => { settings.pageSize = v as PageSize; })))
       .addDropdown(d => d.addOptions({portrait: "Portrait", landscape: "Paysage"}).setValue(settings.landscape ? "landscape" : "portrait").onChange(v => this.change(() => { settings.landscape = v === "landscape"; })));
     this.triState(form, "Couverture", "cover");
@@ -138,7 +142,9 @@ export class ExportModal extends Modal {
 
   private summary(): string {
     const n = this.sources.notes.length;
-    return n > 1 ? `${n} notes à assembler. Cliquez sur « Aperçu » pour voir le document avant de l'enregistrer.` : "Cliquez sur « Aperçu » pour voir le document avant de l'enregistrer.";
+    const intro = n > 1 ? `${n} notes à assembler. ` : "";
+    const word = this.settings.output === "pdf" ? "" : " Il montre la version PDF : dans Word, les polices et les coupures de page diffèrent un peu.";
+    return `${intro}Cliquez sur « Aperçu » pour voir le document avant de l'enregistrer.${word}`;
   }
 
   /** Toute modification périme l'aperçu : le PDF enregistré correspond toujours aux options affichées. */
@@ -150,8 +156,11 @@ export class ExportModal extends Modal {
     this.emptyEl.show();
   }
 
-  private async generate(): Promise<ExportResult | null> {
-    if (this.result) return this.result;
+  /** Produit les formats demandés, en gardant ceux que l'aperçu a déjà créés. */
+  private async generate(formats: FileFormat[]): Promise<ExportResult | null> {
+    const ready = this.result?.files ?? [];
+    const missing = formats.filter(format => !ready.some(file => file.format === format));
+    if (this.result && !missing.length) return this.result;
     const notes = this.sources.notes.filter(note => !this.unchecked.has(note.file.path));
     if (!notes.length) {
       new Notice("Sélectionnez au moins une note.");
@@ -162,20 +171,20 @@ export class ExportModal extends Modal {
     this.exportButton.setDisabled(true);
     this.progressEl.show();
     try {
-      const result = await exportPdf(this.app, {
+      const result = await exportDocument(this.app, {
         sources: {...this.sources, notes},
         settings: {...this.settings},
         title: this.title,
         subtitle: this.subtitle,
         author: this.author,
-      }, (ratio, label) => {
+      }, missing, (ratio, label) => {
         this.barEl.value = ratio;
         this.statusEl.setText(label);
       }, job.signal);
       if (job.signal.aborted) return null;
-      this.result = result;
-      this.renderWarnings(result.warnings);
-      return result;
+      this.result = {files: [...ready, ...result.files], warnings: [...new Set([...(this.result?.warnings ?? []), ...result.warnings])]};
+      this.renderWarnings(this.result.warnings);
+      return this.result;
     } catch (error) {
       if (!job.signal.aborted) {
         console.error("Obsidoc", error);
@@ -191,24 +200,26 @@ export class ExportModal extends Modal {
   }
 
   private async showPreview(): Promise<void> {
-    const result = await this.generate();
-    if (!result) return;
+    const pdf = (await this.generate(["pdf"]))?.files.find(file => file.format === "pdf");
+    if (!pdf) return;
     this.emptyEl.hide();
-    await this.preview.show(result.bytes);
+    await this.preview.show(pdf.bytes);
   }
 
   private async export(): Promise<void> {
-    const result = await this.generate();
-    if (!result) return;
+    const formats = formatsOf(this.settings.output);
+    const generated = await this.generate(formats);
+    if (!generated) return;
+    const result = {...generated, files: formats.flatMap(format => generated.files.filter(file => file.format === format))};
     try {
-      const saved = await savePdf(this.app, this.target, this.title, result.bytes, this.settings);
+      const saved = await saveFiles(this.app, this.target, this.title, result.files, this.settings);
       if (!saved) return;
       showResult(saved, result);
-      if (this.settings.openAfter) saved.open();
+      if (this.settings.openAfter) saved[0]?.open();
       this.close();
     } catch (error) {
       console.error("Obsidoc", error);
-      new Notice(`Impossible d'enregistrer le PDF : ${error instanceof Error ? error.message : String(error)}`, 10_000);
+      new Notice(`Impossible d'enregistrer le fichier : ${error instanceof Error ? error.message : String(error)}`, 10_000);
     }
   }
 

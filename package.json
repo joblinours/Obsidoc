@@ -1,7 +1,7 @@
 {
   "name": "obsidoc",
-  "version": "1.0.0",
-  "description": "Plugin Obsidian : export PDF professionnel d'une note ou d'un dossier de notes.",
+  "version": "1.1.0",
+  "description": "Plugin Obsidian : export PDF et Word professionnel d'une note ou d'un dossier de notes.",
   "main": "main.js",
   "type": "module",
   "private": true,
@@ -13,7 +13,9 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "docx": "^9.21.0",
     "esbuild": "^0.28.2",
+    "jszip": "^3.10.2",
     "obsidian": "^1.16.0",
     "pdf-lib": "^1.17.1",
     "typescript": "^7.1.2"

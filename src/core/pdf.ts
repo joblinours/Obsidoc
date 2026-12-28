@@ -23,7 +23,7 @@ export interface FinishOptions {
 
 const CREATOR = "Obsidoc pour Obsidian";
 
-export async function madeByObsidoc(bytes: ArrayBuffer): Promise<boolean> {
+export async function isObsidocPdf(bytes: ArrayBuffer): Promise<boolean> {
   try {
     return (await PDFDocument.load(bytes, {updateMetadata: false})).getCreator() === CREATOR;
   } catch {
