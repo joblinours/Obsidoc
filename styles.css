@@ -1,0 +1,203 @@
+/* Conteneur de rendu : invisible, mais mesurable par Obsidian et ses plugins. */
+.obsidoc-render-host {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.modal.obsidoc-modal {
+  width: min(1180px, 94vw);
+  height: min(860px, 90vh);
+  max-width: none;
+  max-height: none;
+}
+
+.obsidoc-modal .modal-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.obsidoc-layout {
+  display: grid;
+  grid-template-columns: 360px minmax(0, 1fr);
+  gap: var(--size-4-6);
+  height: 100%;
+}
+
+.obsidoc-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.obsidoc-form {
+  flex: 1;
+  min-height: 0;
+  padding-right: var(--size-4-2);
+  overflow-y: auto;
+}
+
+.modal.obsidoc-modal .obsidoc-form .setting-item.setting-item {
+  align-items: center;
+  margin: 0;
+  padding: var(--size-4-1) 0;
+  border: 0;
+}
+
+.modal.obsidoc-modal .obsidoc-form .setting-item.setting-item::before,
+.modal.obsidoc-modal .obsidoc-form .setting-item.setting-item::after {
+  display: none;
+}
+
+.modal.obsidoc-modal .obsidoc-form .setting-item-info {
+  flex: 0 0 116px;
+  margin-right: var(--size-4-2);
+}
+
+.modal.obsidoc-modal .obsidoc-form .setting-item-control {
+  min-width: 0;
+}
+
+.modal.obsidoc-modal .obsidoc-form .setting-item-control input[type="text"],
+.modal.obsidoc-modal .obsidoc-form .setting-item-control select {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+
+.obsidoc-hint {
+  margin: 0 0 var(--size-4-2) 124px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.obsidoc-notes {
+  margin-top: var(--size-4-2);
+  font-size: var(--font-ui-small);
+}
+
+.obsidoc-notes label {
+  display: flex;
+  gap: var(--size-4-1);
+  align-items: baseline;
+  padding: 3px 0;
+}
+
+.obsidoc-notes input {
+  flex: none;
+  transform: translateY(2px);
+}
+
+.obsidoc-folder {
+  margin-left: auto;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
+.obsidoc-warnings {
+  flex: none;
+  max-height: 30%;
+  margin-top: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  overflow-y: auto;
+  border-radius: var(--radius-s);
+  background: rgba(var(--color-orange-rgb), 0.12);
+  font-size: var(--font-ui-smaller);
+}
+
+.obsidoc-warnings ul {
+  margin: var(--size-4-2) 0 0;
+  padding-left: 1.3em;
+}
+
+.obsidoc-warnings li + li {
+  margin-top: var(--size-4-1);
+}
+
+.obsidoc-progress {
+  flex: none;
+  margin-top: var(--size-4-3);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.obsidoc-progress progress {
+  width: 100%;
+}
+
+.obsidoc-progress div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.modal.obsidoc-modal .obsidoc-actions.setting-item {
+  flex: none;
+  padding: var(--size-4-3) 0 0;
+  border: 0;
+}
+
+.obsidoc-actions .setting-item-info {
+  display: none;
+}
+
+.obsidoc-actions .setting-item-control button {
+  flex: 1;
+}
+
+.obsidoc-stage {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.obsidoc-pages {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.obsidoc-stage-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--size-4-8);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.obsidoc-stage-empty p {
+  max-width: 34ch;
+}
+
+.obsidoc-sheet {
+  width: min(680px, calc(100% - 2 * var(--size-4-6)));
+  margin: var(--size-4-4) auto;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+
+.obsidoc-sheet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.obsidoc-notice-path {
+  margin: var(--size-4-1) 0;
+  opacity: 0.8;
+  font-size: var(--font-ui-smaller);
+  word-break: break-all;
+}
+
+.obsidoc-notice-actions {
+  display: flex;
+  gap: var(--size-4-2);
+  margin-top: var(--size-4-2);
+}

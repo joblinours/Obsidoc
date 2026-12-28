@@ -1,0 +1,10 @@
+{
+  "id": "obsidoc",
+  "name": "Obsidoc",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "Exporte une note ou un dossier de notes en PDF professionnel : couverture, table des matières cliquable et paginée, signets, images intégrées, sauts de page soignés.",
+  "author": "Jobl1n0urs",
+  "authorUrl": "https://www.joblin.be",
+  "isDesktopOnly": true
+}
